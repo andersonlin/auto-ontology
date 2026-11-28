@@ -9,7 +9,7 @@
 - Docker 容器能通过 `host.docker.internal:5436` 访问 PolarDB。在 Colima 上已验证。其他 Docker 环境需确保该名称能解析到发布 PolarDB 端口的宿主机。
 - 本地工具需要 `sqlite3`、`curl`、`openssl`、`python3`、`ruby`、`rg` 和 `uv`。初始化 DuckDB 的命令使用 Python 3.13。需要能拉取 NGC、Docker Hub 镜像，以及从 DuckDB 扩展站点下载 SQLite 扩展。
 - 需要可用的聊天模型和 **2048 维**嵌入模型。本机验证使用已有 MaaS 的 `best` 和 `Cohere-Embed-V5-Pro`。模型服务与密钥需要自行提供。
-- 后端运行本地构建的 `auto-ontology:upstream-086b25ec`，其中包含官方 PR #634 的选库逻辑。前端继续使用官方 1.3.0 镜像。应用 UI、Trino A 和 Gateway 分别使用宿主机端口 **3318、3380、3382**。
+- 后端运行本地构建的 `auto-ontology:upstream-086b25ec`，其中包含官方 PR #634 的选库逻辑。前端从当前工作区构建为 `auto-ontology-frontend:local-branding`，包含 DeepParser Branding 设置。应用 UI、Trino A 和 Gateway 分别使用宿主机端口 **3318、3380、3382**。
 
 以下初始化命令用于新环境。已完成的环境可从启动或验收章节继续，避免覆盖已有数据库、生成的凭据或 SQLite 文件。
 
@@ -197,9 +197,11 @@ PY
 )
 ```
 
-启动双 Trino、Gateway 和 Auto-Ontology：
+构建前端，再启动双 Trino、Gateway 和 Auto-Ontology：
 
 ```bash
+docker build -t auto-ontology-frontend:local-branding frontend
+
 # 后续命令沿用这个数组，请在同一个 Bash 会话中执行。
 dc=(docker-compose --env-file .local-demo/.env.runtime -p ao-orders-demo \
     -f docker-compose.yml -f .local-demo/compose.yaml)

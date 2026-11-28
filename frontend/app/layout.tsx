@@ -13,6 +13,8 @@ import {
 	dehydrate,
 	type DehydratedState,
 } from '@tanstack/react-query';
+import { BrandingProvider } from '@/common/Branding';
+import { getBranding } from '@/lib/branding';
 import { NavRail } from '@/common/NavRail';
 import { AppTopBar } from '@/common/AppTopBar';
 import { BreadcrumbProvider } from '@/contexts/BreadcrumbContext';
@@ -42,15 +44,13 @@ const geistMono = Geist_Mono({
 	subsets: ['latin'],
 });
 
-export const metadata: Metadata = {
-	title: {
-		default: 'Auto Ontology — NVIDIA',
-		template: 'Auto Ontology - %s',
-	},
-	description: 'NVIDIA Auto Ontology',
-	icons: {
-		icon: '/favicon.svg',
-	},
+export const generateMetadata = async (): Promise<Metadata> => {
+	const brand = await getBranding();
+	return {
+		title: { default: brand.name, template: `%s · ${brand.name}` },
+		description: brand.name,
+		icons: { icon: brand.favicon },
+	};
 };
 
 /**
@@ -91,7 +91,19 @@ export default async function RootLayout({
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
-	const session = await getCurrentSession();
+	const [session, brand] = await Promise.all([getCurrentSession(), getBranding()]);
+	const color = (value: string, fallback: string) =>
+		/^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+	const primary = color(brand.primary, '#007AFF');
+	const secondary = color(brand.secondary, '#6C33F0');
+	const channels = (primary.slice(1).match(/.{2}/g) ?? []).map((part) => {
+		const channel = parseInt(part, 16) / 255;
+		return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+	});
+	const foreground =
+		channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722 > 0.179
+			? '#000'
+			: '#fff';
 	const isAdmin = session?.user.role === Role.Admin;
 	// Injected at runtime by the Helm chart from the chart version (.Chart.Version).
 	const appVersion = process.env.APP_VERSION;
@@ -106,26 +118,29 @@ export default async function RootLayout({
 			className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
 		>
 			<body className="flex h-full flex-col bg-white text-heading dark:bg-zinc-950 dark:text-zinc-100">
-				<QueryProvider>
-					<TooltipProvider openDelayDuration={400} skipDelayDuration={0}>
-						{showAppChrome ? (
-							// Only the signed-in app reads the shared lists; the login
-							// and consent screens have no picker to fill and no session
-							// to read them with.
-							<HydrationBoundary state={prefetchSharedData(userId)}>
-								<BreadcrumbProvider>
-									<AppTopBar version={appVersion} />
-									<div className="flex min-h-0 flex-1">
-										<NavRail isAdmin={isAdmin} />
-										<div className="min-w-0 flex-1">{children}</div>
-									</div>
-								</BreadcrumbProvider>
-							</HydrationBoundary>
-						) : (
-							children
-						)}
-					</TooltipProvider>
-				</QueryProvider>
+				<style>{`:root{--branding-primary:${primary};--branding-secondary:${secondary};--branding-foreground:${foreground}}`}</style>
+				<BrandingProvider brand={{ name: brand.name, logo: brand.logo }}>
+					<QueryProvider>
+						<TooltipProvider openDelayDuration={400} skipDelayDuration={0}>
+							{showAppChrome ? (
+								// Only the signed-in app reads the shared lists; the login
+								// and consent screens have no picker to fill and no session
+								// to read them with.
+								<HydrationBoundary state={prefetchSharedData(userId)}>
+									<BreadcrumbProvider>
+										<AppTopBar version={appVersion} />
+										<div className="flex min-h-0 flex-1">
+											<NavRail isAdmin={isAdmin} />
+											<div className="min-w-0 flex-1">{children}</div>
+										</div>
+									</BreadcrumbProvider>
+								</HydrationBoundary>
+							) : (
+								children
+							)}
+						</TooltipProvider>
+					</QueryProvider>
+				</BrandingProvider>
 			</body>
 		</html>
 	);

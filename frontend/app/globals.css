@@ -7,6 +7,15 @@
 /* Load Tailwind. @nvidia/foundations-react-core ships no standalone base.css. */
 @import 'tailwindcss';
 
+@theme inline {
+	--color-brand: var(--branding-primary);
+	--color-brand-secondary: var(--branding-secondary);
+	--color-brand-foreground: var(--branding-foreground);
+	--color-brand-hover: color-mix(in srgb, var(--branding-primary), black 15%);
+	--color-brand-light: color-mix(in srgb, var(--branding-primary), white 35%);
+	--color-brand-strong: color-mix(in srgb, var(--branding-primary), black 30%);
+}
+
 @theme {
 	--color-foreground: #09090b;
 
@@ -166,8 +175,8 @@
 }
 
 .nv-pagination-page-list .nv-tabs-trigger[data-state='active'] {
-	background-color: rgba(118, 185, 0, 0.15);
-	color: #76b900; /* NVIDIA green */
+	background-color: color-mix(in srgb, var(--branding-primary) 15%, transparent);
+	color: var(--branding-primary);
 }
 
 .nv-pagination-item-range-text {
@@ -218,7 +227,7 @@ body {
 
 /* ── ResultChart (agent-authored ```chart fences) ─────────────────────── */
 :root {
-	--color-brand: #76b900;
+	--color-brand: var(--branding-primary);
 	--result-chart-neutral: #8c8c95;
 	--result-chart-fg: var(--color-heading);
 	--result-chart-muted: var(--color-secondary);
