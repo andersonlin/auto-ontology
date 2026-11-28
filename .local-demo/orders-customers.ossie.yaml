@@ -1,0 +1,76 @@
+version: "0.2.0"
+name: polar_orders_demo
+description: Order count and sales by customer region
+
+datasets:
+  - name: customers
+    source: ao_orders_demo.public.customers
+    primary_key: [customer_id]
+    fields:
+      - name: customer_id
+        datatype: Integer
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: customer_id
+      - name: customer_name
+        datatype: String
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: customer_name
+      - name: region
+        datatype: String
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: region
+  - name: orders
+    source: ao_orders_demo.public.orders
+    primary_key: [order_id]
+    fields:
+      - name: order_id
+        datatype: Integer
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: order_id
+      - name: customer_id
+        datatype: Integer
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: customer_id
+      - name: order_date
+        datatype: Date
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: order_date
+      - name: order_amount
+        datatype: Decimal
+        expression:
+          dialects:
+            - dialect: ANSI_SQL
+              expression: order_amount
+
+relationships:
+  - name: orders_to_customers
+    from: orders
+    to: customers
+    from_columns: [customer_id]
+    to_columns: [customer_id]
+
+metrics:
+  - name: order_count
+    description: Count orders using the order primary key
+    expression:
+      dialects:
+        - dialect: ANSI_SQL
+          expression: COUNT(orders.order_id)
+  - name: total_sales
+    description: Sum order amounts in USD
+    expression:
+      dialects:
+        - dialect: ANSI_SQL
+          expression: SUM(orders.order_amount)

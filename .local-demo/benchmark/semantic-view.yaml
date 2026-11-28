@@ -1,0 +1,86 @@
+---
+data_layer:
+  databases:
+  - id: d976d433-8a31-456d-aec8-a933b0a2e626
+    dialect: trino
+    schemas:
+    - id: bff969c0-223f-4632-8bff-c101453a9158
+      name: default
+      database_name: federated_sales
+      tables:
+      - id: 2eb06a1c-29ad-42b7-88b8-fad5dd771511
+        name: benchmark_orders_by_customer_region
+        description: ''
+        pk: []
+        type: view
+        columns:
+        - id: 6c89da2e-58e4-4db0-b9dd-46f85d3d397b
+          name: customer_id
+          description: ''
+          type: integer
+          sample_values: []
+          is_nullable: true
+          is_unique: false
+        - id: d28c650a-702d-468b-a663-085692670d4d
+          name: region
+          description: ''
+          type: varchar
+          sample_values: []
+          is_nullable: true
+          is_unique: false
+        - id: 36e4379f-dfa5-425f-aa25-02fe34640f22
+          name: order_count
+          description: ''
+          type: bigint
+          sample_values: []
+          is_nullable: true
+          is_unique: false
+        - id: 755fe6cb-941c-4540-bce1-4e6710aa1024
+          name: total_sales
+          description: ''
+          type: decimal(24,2)
+          sample_values: []
+          is_nullable: true
+          is_unique: false
+semantic_layer:
+  terms:
+  - id: fbc08fec-efe6-4dd6-a3b8-37441c6a1cac
+    name: 百万订单地区汇总
+    description: 百万订单基准（Million-order benchmark sales by customer region）。覆盖全部 1,000,000
+      笔测试订单和 100,000 名客户，按客户地区汇总订单数和销售额。使用 Trino 联邦客户级视图，PolarDB 先按客户聚合；SQLite 提供地区。按
+      region 分组并对 order_count 和 total_sales 求和。地区订单数是订单总笔数。
+    represents:
+    - 2eb06a1c-29ad-42b7-88b8-fad5dd771511
+    columns_attributes:
+    - id: 0b14140f-bbd5-4a08-9036-c69b7ab7628f
+      name: 客户编号
+      description: 客户级预聚合视图的唯一键，每个有订单的基准客户一行。
+      column_id: 6c89da2e-58e4-4db0-b9dd-46f85d3d397b
+    - id: 6c3e0adc-b07f-41d8-97c6-2be830d59806
+      name: 客户地区
+      description: 客户所在地区，来自 SQLite 基准客户维表。用于对订单数和销售额分组。
+      column_id: d28c650a-702d-468b-a663-085692670d4d
+    - id: f2aa7aea-2cd6-4a24-9208-27808a2fc936
+      name: 客户订单数
+      description: PolarDB 已按 customer_id 统计每位客户所有订单。地区订单数应对该列求和。
+      column_id: 36e4379f-dfa5-425f-aa25-02fe34640f22
+    - id: 3c129f41-2dee-4eed-b475-53d2deffa355
+      name: 客户销售额
+      description: PolarDB 已按 customer_id 汇总每位客户的订单金额，保留两位小数。地区销售额应对该列求和。
+      column_id: 755fe6cb-941c-4540-bce1-4e6710aa1024
+  sql_attributes:
+    manual:
+    - id: 7cf1edca-52cf-4bf0-b2b7-50ffe85b9400
+      name: 百万订单基准订单数
+      description: 对客户级 order_count 求和得到订单笔数。按客户地区分组时使用 SUM(order_count)。
+      sql: SELECT SUM(order_count) AS order_count FROM federated_sales.default.benchmark_orders_by_customer_region
+      sql_column_is:
+      - 36e4379f-dfa5-425f-aa25-02fe34640f22
+      term_id: fbc08fec-efe6-4dd6-a3b8-37441c6a1cac
+    - id: 86a737d3-d1b1-4762-a9a4-3b93d6b9aa9d
+      name: 百万订单基准销售额
+      description: 对客户级 total_sales 求和得到销售额，保留两位小数。按客户地区分组时使用 SUM(total_sales)。
+      sql: SELECT SUM(total_sales) AS total_sales FROM federated_sales.default.benchmark_orders_by_customer_region
+      sql_column_is:
+      - 755fe6cb-941c-4540-bce1-4e6710aa1024
+      term_id: fbc08fec-efe6-4dd6-a3b8-37441c6a1cac

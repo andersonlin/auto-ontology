@@ -1,0 +1,24 @@
+.env.runtime
+roles.sql
+.env.*
+trino/.env.*
+trino/data/
+trino/data-b/
+trino/gateway/.env.*
+benchmark/*.sqlite
+benchmark/node-a/
+benchmark/node-b/
+
+# Generated benchmark reports and instance-specific export snapshots.
+benchmark/*.txt
+benchmark/semantic-before.yaml
+benchmark/semantic-after.yaml
+benchmark/semantic-import-result.json
+
+# Local benchmark state and exports.
+benchmark/.gateway-failover.lock/
+benchmark/*.csv
+*.duckdb
+*.duckdb.wal
+*.sqlite
+*.sqlite-*

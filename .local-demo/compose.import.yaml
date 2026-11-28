@@ -1,0 +1,4 @@
+services:
+  ingestion-service:
+    environment:
+      CONNECTION_STRINGS: ""
