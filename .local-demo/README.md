@@ -1,6 +1,6 @@
 # 本地演示：Auto-Ontology、PolarDB、SQLite 与双 Trino
 
-这份指南从一套空的演示数据和应用目录开始。订单保存在 Shared PolarDB，客户维表复制到 SQLite。两个独立的 Trino 484 单节点集群通过 Gateway 22 提供同一个联邦目录，Auto-Ontology 1.3.0 通过 Gateway 查询。另有一套临时双执行节点 Trino 用于性能测试。
+这份指南从一套空的演示数据和应用目录开始。订单保存在 Shared PolarDB，客户维表复制到 SQLite。两个独立的 Trino 484 单节点集群通过 Gateway 22 提供同一个联邦目录，Auto-Ontology 后端从 NVIDIA 官方 `main` 构建，通过 Gateway 查询。另有一套临时双执行节点 Trino 用于性能测试。
 
 ## 1. 前置条件
 
@@ -9,7 +9,7 @@
 - Docker 容器能通过 `host.docker.internal:5436` 访问 PolarDB。在 Colima 上已验证。其他 Docker 环境需确保该名称能解析到发布 PolarDB 端口的宿主机。
 - 本地工具需要 `sqlite3`、`curl`、`openssl`、`python3`、`ruby`、`rg` 和 `uv`。初始化 DuckDB 的命令使用 Python 3.13。需要能拉取 NGC、Docker Hub 镜像，以及从 DuckDB 扩展站点下载 SQLite 扩展。
 - 需要可用的聊天模型和 **2048 维**嵌入模型。本机验证使用已有 MaaS 的 `best` 和 `Cohere-Embed-V5-Pro`。模型服务与密钥需要自行提供。
-- 保留本地演示目录中的脚本和配置，包括 `auto-source/`。Compose 将这三个与 1.3.0 兼容的路由模块挂进后端，使不选源的 Chat 能按最终 SQL 实际引用的表路由。应用 UI、Trino A 和 Gateway 分别使用宿主机端口 **3318、3380、3382**。
+- 后端运行本地构建的 `auto-ontology:upstream-086b25ec`，其中包含官方 PR #634 的选库逻辑。前端继续使用官方 1.3.0 镜像。应用 UI、Trino A 和 Gateway 分别使用宿主机端口 **3318、3380、3382**。
 
 以下初始化命令用于新环境。已完成的环境可从启动或验收章节继续，避免覆盖已有数据库、生成的凭据或 SQLite 文件。
 
@@ -181,7 +181,23 @@ PY
 
 每个 Trino 节点都用自己的空 DuckDB 桥接文件，避免多个进程争用文件锁。共享 SQLite 客户文件以只读方式挂载。桥接文件采用较早的兼容存储格式，以便 Trino 镜像自带的 DuckDB JDBC 驱动读取。
 
-## 4. 启动双 Trino、Gateway 和 Auto-Ontology
+## 4. 构建 Auto-Ontology 后端并启动服务
+
+从经过验证的 NVIDIA 官方提交构建后端，避免将本地演示或凭据带进构建上下文。Compose 的迁移服务与后端使用同一镜像；升级已有目录前先备份其数据库。
+
+```bash
+(
+  set -euo pipefail
+  commit=086b25ec1dbaa8f5911fb746f691d113654b650c
+  src=$(mktemp -d)
+  trap 'rm -rf "$src"' EXIT
+  git archive "$commit" | tar -x -C "$src"
+  docker build --label "org.opencontainers.image.revision=$commit" \
+    -t auto-ontology:upstream-086b25ec "$src"
+)
+```
+
+启动双 Trino、Gateway 和 Auto-Ontology：
 
 ```bash
 # 后续命令沿用这个数组，请在同一个 Bash 会话中执行。
@@ -355,4 +371,4 @@ curl -fsS http://localhost:3382/metrics | rg '^io_.*trino_[ab]_TrinoStatusHealth
 - **Settings 里没有 Connections**：确认运行中的后端与采集服务都使用空的 `CONNECTION_STRINGS`。修改环境文件后用同一组 Compose 参数重建服务。
 - **Gateway 可访问但视图缺失**：检查 A、B 的启动日志、SQLite 文件挂载和 DuckDB 桥接文件权限。两个视图由启动脚本创建。
 - **导入遇到目录 ID 冲突**：百万订单模型要先从当前实例重新导出并重绑；小样例原始 Ossie 要在采集同名源库之前导入。
-- **Chat 无 SQL 或没有结果**：先检查模型接口是否可用、语义导入是否写入向量，以及 Compose 是否挂载了三个自动选源路由模块。若 Trino 已可直接返回结果，再检查 Gateway 查询历史是否有对应的 Chat SQL。
+- **Chat 无 SQL 或没有结果**：先检查模型接口是否可用、语义导入是否写入向量，以及当前运行的后端是否是包含 #634 的本地源码镜像。若 Trino 已可直接返回结果，再检查 Gateway 查询历史是否有对应的 Chat SQL。
